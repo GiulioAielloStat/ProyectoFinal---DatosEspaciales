@@ -1,0 +1,422 @@
+---
+title: "Desigualdad socioeconómica y riesgo de pobreza en Italia"
+subtitle: "Evidencia regional a partir de autocorrelación espacial y econometría espacial"
+author: "Giulio Aiello"
+format:
+  pdf:
+    documentclass: article
+    papersize: a4
+    fontsize: 11pt
+    geometry:
+      - top=2.35cm
+      - bottom=2.35cm
+      - left=2.35cm
+      - right=2.35cm
+    toc: false
+    number-sections: true
+    linkcolor: black
+    urlcolor: blue
+    citecolor: black
+    link-citations: true
+    colorlinks: true
+    include-in-header:
+      text: |
+        \usepackage{booktabs}
+        \usepackage{array}
+        \usepackage{longtable}
+        \usepackage{float}
+        \usepackage{caption}
+        \usepackage{xcolor}
+        \usepackage{titlesec}
+        \usepackage{microtype}
+        \usepackage{hyperref}
+        \usepackage{enumitem}
+        \usepackage{titling}
+        \definecolor{deepblue}{HTML}{1F4E79}
+        \definecolor{softgray}{HTML}{555555}
+        \titleformat{\section}{\Large\bfseries\color{deepblue}}{\thesection.}{0.55em}{}
+        \titleformat{\subsection}{\large\bfseries\color{black}}{\thesubsection.}{0.55em}{}
+        \captionsetup{font=small,labelfont=bf,justification=centering}
+        \setlength{\parskip}{0.42em}
+        \setlength{\parindent}{0pt}
+        \renewcommand{\arraystretch}{1.12}
+        \setlist[itemize]{topsep=0.2em,itemsep=0.12em,parsep=0em}
+        \pretitle{\begin{center}\Large\bfseries}
+        \posttitle{\par\vspace{0.25cm}\end{center}}
+        \preauthor{\begin{center}\normalsize}
+        \postauthor{\par\vspace{0.15cm}\textit{Universitat de València -- Datos Espaciales y Espaciotemporales}\\\textit{Profesores: Virgilio Pérez Giménez e Ignacio Montalva Candel}\\\textit{Curso académico 2025--2026}\end{center}\vspace{0.4cm}}
+lang: es
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(
+  echo = FALSE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center"
+)
+
+img <- function(file) {
+  candidates <- c(
+    file.path("outputs", "maps", file),
+    file,
+    file.path("/mnt/data", file)
+  )
+  found <- candidates[file.exists(candidates)]
+  if (length(found) == 0) return(file)
+  found[1]
+}
+```
+
+# Resumen
+
+El objetivo de este trabajo es analizar la distribución espacial del riesgo de pobreza o exclusión social en Italia e identificar los principales factores socioeconómicos asociados a este fenómeno. Para ello, se construye un dataset espacial a escala regional NUTS 2 utilizando información oficial de Eurostat y cartografía administrativa de ISTAT.
+
+La metodología combina análisis exploratorio espacial, matrices de correlación, indicadores globales de autocorrelación espacial (Moran I y Geary C), análisis local mediante LISA y Getis-Ord Gi\*, así como modelos econométricos OLS, SAR y SEM. Como variables explicativas se consideran el PIB per cápita, la tasa de desempleo, el porcentaje de población joven con educación terciaria, la ocupación juvenil y el gasto regional en I+D.
+
+Los resultados muestran una marcada estructura territorial. Las regiones del norte presentan mayores niveles de renta y ocupación juvenil, mientras que las regiones del sur concentran mayores niveles de desempleo y riesgo de pobreza. Los indicadores espaciales confirman que estos patrones no son aleatorios, sino que forman agrupaciones regionales consistentes. La modelización identifica la ocupación juvenil como la variable más estrechamente asociada a la reducción del riesgo de pobreza y señala al modelo SEM como la especificación con mejor ajuste.
+
+En conjunto, los resultados son coherentes con la literatura sobre desigualdades territoriales en países mediterráneos y confirman la persistencia de una fractura socioeconómica norte-sur claramente estructurada en el espacio. La evidencia obtenida pone de manifiesto la utilidad de las técnicas de análisis espacial para comprender fenómenos socioeconómicos territorialmente interdependientes.
+
+**Palabras clave:** autocorrelación espacial; riesgo de pobreza; econometría espacial; Italia; NUTS 2; LISA.
+
+# Introducción
+
+Las desigualdades territoriales constituyen uno de los problemas socioeconómicos más persistentes de Europa. En Italia, esta cuestión adquiere una relevancia particular por la existencia de una fractura histórica entre el norte y el sur del país. La diferencia no se limita a la renta media: también se manifiesta en el empleo, la educación, la innovación, las oportunidades juveniles y la vulnerabilidad social. Por ello, estudiar el riesgo de pobreza desde una perspectiva espacial permite ir más allá de una simple comparación entre regiones y evaluar si existe una estructura geográfica reconocible en dichas diferencias.
+
+La llamada cuestión meridional italiana tiene raíces históricas profundas. Desde la unificación del país, el desarrollo económico se concentró con mayor intensidad en el norte, donde se consolidaron antes los procesos de industrialización, las redes productivas, las infraestructuras y los mercados laborales más dinámicos. En cambio, amplias zonas del Mezzogiorno mantuvieron una estructura económica menos diversificada, una menor capacidad de atracción de inversiones y una tendencia persistente a la emigración juvenil. Diversos estudios han señalado que estas diferencias históricas contribuyeron a configurar patrones territoriales que todavía pueden observarse en numerosos indicadores socioeconómicos contemporáneos. Sin embargo, el objetivo de este trabajo no es asumir esta interpretación como una explicación automática, sino contrastar empíricamente si los indicadores actuales continúan reproduciendo dicho patrón territorial.
+
+La perspectiva espacial resulta especialmente adecuada para abordar este problema porque las regiones no funcionan como unidades independientes. La localización, la proximidad y la pertenencia a un mismo entorno económico condicionan las trayectorias regionales. Según la primera ley de la geografía de Tobler, todo está relacionado con todo, pero las cosas cercanas tienden a estar más relacionadas que las lejanas. Aplicado al caso italiano, esto implica que el riesgo de pobreza de una región puede estar condicionado por el contexto territorial que la rodea, incluyendo mercados laborales similares, infraestructuras compartidas, estructuras productivas próximas y trayectorias históricas comunes.
+
+La literatura reciente sobre desigualdad y vulnerabilidad social ha demostrado la utilidad de las herramientas espaciales para estudiar fenómenos socioeconómicos complejos. Los estudios sobre vulnerabilidad social, segregación residencial y dinámicas territoriales muestran que los problemas sociales no se distribuyen de forma aleatoria, sino que tienden a organizarse en patrones espaciales identificables. Asimismo, la creciente disponibilidad de datos georreferenciados y el desarrollo de métodos de análisis espacial han permitido comprender mejor la dimensión territorial de los procesos socioeconómicos y mejorar la formulación de políticas públicas orientadas a reducir las desigualdades regionales.
+
+Este trabajo se sitúa dentro de esa línea de investigación, pero con un enfoque aplicado a la Italia regional. A partir de información socioeconómica oficial y cartografía administrativa, se desarrolla un marco analítico que integra exploración espacial de datos, medidas de autocorrelación global y local, y modelización econométrica espacial. Esta combinación metodológica permite identificar patrones territoriales, detectar posibles agrupaciones espaciales y evaluar hasta qué punto las diferencias observadas responden a factores socioeconómicos o a procesos de dependencia geográfica.
+
+La pregunta de investigación que guía el análisis es la siguiente:
+
+> ¿Presenta el riesgo de pobreza o exclusión social en Italia patrones espaciales significativos y hasta qué punto pueden explicarse mediante indicadores socioeconómicos regionales?
+
+A partir de esta pregunta se plantean cinco objetivos específicos:
+
+1.  Describir la distribución regional del riesgo de pobreza y de sus principales indicadores asociados.
+2.  Evaluar si las variables socioeconómicas presentan autocorrelación espacial global.
+3.  Identificar agrupaciones locales de alta y baja vulnerabilidad mediante los indicadores LISA y Getis-Ord Gi\*.
+4.  Analizar la relación entre pobreza, empleo, renta, educación e innovación.
+5.  Comparar modelos econométricos clásicos y espaciales para determinar si la dependencia territorial debe incorporarse explícitamente en la modelización.
+
+El cumplimiento de estos objetivos permitirá evaluar si las desigualdades observadas responden únicamente a diferencias socioeconómicas entre regiones o si existe una componente espacial que deba incorporarse explícitamente tanto en el análisis como en el diseño de políticas públicas orientadas a reducir las disparidades territoriales.
+
+# Metodología
+
+## Diseño del estudio
+
+El estudio se desarrolla a escala regional utilizando como unidad de análisis las regiones italianas clasificadas según el nivel NUTS 2 de Eurostat. Esta escala territorial permite trabajar con información homogénea y comparable, constituyendo además el nivel administrativo más utilizado en los análisis socioeconómicos regionales de la Unión Europea.
+
+La variable de interés es el riesgo de pobreza o exclusión social (AROPE). Para analizar los factores asociados a este fenómeno se incorporan indicadores relacionados con distintas dimensiones del desarrollo regional: actividad económica, mercado laboral, capital humano e innovación.
+
+La investigación sigue una estrategia secuencial compuesta por tres etapas. En primer lugar, se realiza una exploración descriptiva de los datos para identificar patrones territoriales preliminares. Posteriormente, se evalúa la existencia de dependencia espacial mediante indicadores globales y locales de autocorrelación. Finalmente, se estiman modelos econométricos con el objetivo de analizar la relación entre el riesgo de pobreza y las variables explicativas seleccionadas.
+
+## Área de estudio
+
+El análisis se realiza para Italia a escala regional. Aunque el país cuenta administrativamente con veinte regiones, la base final incorpora veintiuna unidades territoriales debido a la separación de las provincias autónomas de Bolzano/Bozen y Trento (que en conjunto constituyen Trentino-Alto Adigio), siguiendo la estructura utilizada por las fuentes estadísticas empleadas.
+
+La elección de la escala regional responde a criterios de disponibilidad y comparabilidad de los datos. Además, permite observar con suficiente detalle las diferencias territoriales existentes dentro del país y evaluar si dichas diferencias presentan una organización espacial identificable.
+
+## Datos y variables
+
+La cartografía administrativa procede de ISTAT, mientras que los indicadores socioeconómicos fueron obtenidos principalmente de Eurostat. El proceso de construcción del conjunto de datos incluyó tareas de depuración, armonización y validación con el fin de garantizar la correspondencia entre la información estadística y las unidades territoriales analizadas.
+
+Las variables utilizadas se resumen en la Tabla 1.
+
+| Variable en R | Descripción | Papel en el análisis |
+|:-----------------------|:-----------------------|:-----------------------|
+| rischio_poverta | Riesgo de pobreza o exclusión social (AROPE) | Variable dependiente |
+| pil_pc | PIB per cápita regional | Desarrollo económico |
+| tasso_disoccupazione | Tasa de desempleo regional (%) | Mercado laboral |
+| pct_laureati | Población de 25 a 34 años con educación terciaria (%) | Capital humano |
+| occupazione_giovani | Tasa de ocupación juvenil (%) | Integración laboral juvenil |
+| rd_pil | Intensidad regional de I+D (% del PIB) | Innovación |
+
+La selección de estas variables responde al objetivo de representar diferentes dimensiones del desarrollo regional potencialmente relacionadas con los niveles de vulnerabilidad socioeconómica. De este modo, el análisis incorpora factores económicos, laborales, educativos y tecnológicos dentro de un mismo marco explicativo.
+
+## Técnicas utilizadas
+
+La primera fase del trabajo consiste en un análisis exploratorio espacial basado en estadística descriptiva, mapas coropléticos y una matriz de correlación. Esta etapa permite describir la distribución territorial de los indicadores y detectar posibles asociaciones entre variables.
+
+Posteriormente se construye una matriz de pesos espaciales utilizando el criterio de los cuatro vecinos más próximos (*k-nearest neighbours*). Esta matriz constituye la base para los análisis de dependencia espacial realizados en las etapas posteriores.
+
+La autocorrelación espacial global se evalúa mediante los estadísticos de Moran I y Geary C. Ambos indicadores permiten determinar si los valores observados presentan una distribución aleatoria o si, por el contrario, muestran patrones de agrupación espacial.
+
+El análisis local se realiza mediante los indicadores LISA (*Local Indicators of Spatial Association*) y Getis-Ord Gi\*. Estas técnicas permiten identificar agrupaciones espaciales significativas y localizar áreas con concentraciones de valores especialmente elevados o reducidos.
+
+Finalmente, se estiman tres especificaciones econométricas: un modelo de regresión lineal ordinaria (OLS), un modelo autorregresivo espacial (SAR) y un modelo de error espacial (SEM). La comparación entre estas alternativas permite evaluar si la incorporación explícita de la dependencia espacial mejora la capacidad explicativa del modelo y la interpretación de los resultados.
+
+# Resultados
+
+## Exploración espacial de los indicadores
+
+La exploración espacial inicial permite identificar una estructura territorial claramente diferenciada dentro de Italia. La mayoría de los indicadores analizados presentan una distribución coherente con la conocida brecha socioeconómica entre las regiones septentrionales y meridionales, lo que sugiere la existencia de procesos territoriales compartidos que afectan simultáneamente a distintas dimensiones del desarrollo regional.
+
+El PIB per cápita registra sus valores más elevados en las regiones del norte, mientras que las regiones meridionales muestran niveles significativamente inferiores. Esta distribución refleja una concentración territorial de la actividad económica y constituye una primera evidencia de las desigualdades regionales existentes.
+
+```{r}
+#| label: fig-pib
+#| fig-cap: "Distribución regional del PIB per cápita en Italia."
+#| out-width: "42%"
+#| fig-pos: "H"
+
+knitr::include_graphics("outputs/maps/01_pib_per_capita.png")
+```
+
+El riesgo de pobreza o exclusión social presenta un patrón prácticamente opuesto. Las regiones del Mezzogiorno concentran los valores más elevados, mientras que las regiones septentrionales muestran los niveles más reducidos. La correspondencia inversa entre renta y pobreza sugiere que las diferencias económicas observadas tienen una traducción directa en términos de vulnerabilidad social.
+
+```{r}
+#| label: fig-pobreza
+#| fig-cap: "Distribución regional del riesgo de pobreza o exclusión social."
+#| out-width: "42%"
+#| fig-pos: "H"
+
+knitr::include_graphics("outputs/maps/03_riesgo_pobreza.png")
+```
+
+La comparación entre los mapas de renta y pobreza revela una estructura territorial claramente inversa. Las regiones con mayor capacidad económica tienden a presentar menores niveles de vulnerabilidad social, mientras que los territorios económicamente más rezagados concentran mayores riesgos de exclusión.
+
+Los indicadores laborales refuerzan esta lectura territorial. La tasa de desempleo alcanza sus niveles más elevados en el sur, mientras que la ocupación juvenil presenta mayores valores en las regiones septentrionales. Esta distribución pone de manifiesto la importancia del mercado laboral como mecanismo explicativo de las diferencias regionales observadas.
+
+Las variables relacionadas con la educación terciaria y la innovación muestran una distribución menos polarizada. Aunque determinadas regiones del norte y del centro concentran valores relativamente elevados, la variabilidad territorial es mayor que en los indicadores de renta, pobreza o empleo. Esto sugiere que los procesos de formación e innovación responden también a factores institucionales y productivos específicos.
+
+En conjunto, la exploración espacial evidencia una acumulación territorial de ventajas y desventajas socioeconómicas. Las regiones con mayores niveles de renta tienden también a presentar mejores condiciones laborales y menores niveles de vulnerabilidad social, mientras que las regiones más rezagadas concentran simultáneamente diversas formas de desventaja. Este resultado constituye una primera evidencia de que las diferencias observadas no responden a fenómenos aislados, sino a una estructura territorial compartida que será analizada con mayor detalle en las siguientes secciones.
+
+## Relaciones entre variables
+
+La matriz de correlación permite evaluar la intensidad y dirección de las relaciones existentes entre los indicadores considerados. Los resultados muestran asociaciones coherentes con la evidencia observada durante la exploración cartográfica.
+
+```{r}
+#| label: fig-correlacion
+#| fig-cap: "Matriz de correlación entre los indicadores socioeconómicos."
+#| out-width: "38%"
+#| fig-pos: "H"
+
+knitr::include_graphics("outputs/maps/07_matriz_correlacion.png")
+```
+
+Las asociaciones más elevadas corresponden a la ocupación juvenil y a la tasa de desempleo, lo que confirma que el mercado laboral constituye la dimensión más estrechamente vinculada al riesgo de pobreza entre las variables analizadas.
+
+La correlación entre pobreza y desempleo es positiva y muy elevada, mientras que la relación entre pobreza y ocupación juvenil es negativa y de magnitud similar. Estos resultados indican que las diferencias regionales en el acceso al empleo están estrechamente asociadas a los niveles de vulnerabilidad social observados en el territorio italiano.
+
+Asimismo, el PIB per cápita presenta una fuerte relación negativa con el riesgo de pobreza y una asociación positiva con la ocupación juvenil. En términos generales, las regiones económicamente más dinámicas tienden a registrar mejores condiciones laborales y menores niveles de exclusión social.
+
+Las correlaciones observadas indican que las diferencias regionales en pobreza no responden a un único factor. Las variables económicas, laborales y educativas aparecen estrechamente relacionadas, lo que sugiere la existencia de procesos territoriales compartidos que afectan simultáneamente a distintas dimensiones del desarrollo regional.
+
+En consecuencia, la pobreza regional parece asociarse a una combinación de factores económicos, laborales y sociales que actúan de manera conjunta y refuerzan las desigualdades territoriales observadas.
+
+## Autocorrelación espacial global
+
+Tras identificar los principales patrones territoriales y las relaciones entre variables, se evalúa la existencia de dependencia espacial mediante los estadísticos globales de Moran I y Geary C. Ambos indicadores permiten determinar si los valores observados presentan una distribución aleatoria o si, por el contrario, regiones con características similares tienden a localizarse próximas entre sí.
+
+```{r}
+#| label: tab-autocor
+#| tbl-cap: "Resultados de los estadísticos globales de Moran I y Geary C."
+#| tbl-pos: "H"
+
+knitr::kable(
+  data.frame(
+    Variable = c(
+      "PIB per cápita",
+      "Tasa de desempleo",
+      "Educación terciaria",
+      "Ocupación juvenil",
+      "I+D / PIB",
+      "Riesgo de pobreza"
+    ),
+    `Moran I` = c("0,627", "0,604", "0,276", "0,772", "0,072", "0,697"),
+    `p-valor Moran` = c("<0,001", "<0,001", "0,007", "<0,001", "0,174", "<0,001"),
+    `Geary C` = c("0,298", "0,344", "0,615", "0,163", "0,878", "0,235"),
+    `p-valor Geary` = c("<0,001", "<0,001", "0,003", "<0,001", "0,214", "<0,001")
+  ),
+  booktabs = TRUE,
+  align = c("l", "r", "r", "r", "r")
+)
+```
+
+Los resultados muestran evidencia de autocorrelación espacial positiva y estadísticamente significativa para la mayoría de las variables analizadas. Los valores más elevados de Moran I corresponden a la ocupación juvenil, el riesgo de pobreza, el PIB per cápita y la tasa de desempleo, lo que indica una marcada concentración territorial de estos fenómenos.
+
+En términos sustantivos, estos resultados sugieren que las oportunidades laborales, la actividad económica y la vulnerabilidad social no se distribuyen aleatoriamente sobre el territorio italiano. Por el contrario, tienden a formar agrupaciones espaciales donde regiones con características similares aparecen próximas entre sí.
+
+La evidencia proporcionada por Geary C confirma esta interpretación. Para el PIB per cápita, la tasa de desempleo, la ocupación juvenil y el riesgo de pobreza, los valores obtenidos son significativamente inferiores a la unidad, lo que refuerza la existencia de agrupaciones espaciales de regiones homogéneas.
+
+La educación terciaria también presenta autocorrelación espacial positiva y significativa, aunque con una intensidad más moderada que la observada en los indicadores económicos y laborales. Esto sugiere que el capital humano posee una dimensión territorial relevante, pero menos marcada que la asociada al empleo o a la pobreza.
+
+La única excepción corresponde al gasto regional en investigación y desarrollo sobre el PIB. Tanto Moran I como Geary C resultan no significativos, lo que indica la ausencia de un patrón espacial global claramente definido. Este resultado sugiere que la actividad innovadora responde a dinámicas más específicas y localizadas, vinculadas a determinados sistemas productivos, universidades o polos tecnológicos, más que a una lógica territorial generalizada.
+
+Estos resultados confirman que los resultados confirman que las desigualdades regionales italianas presentan una estructura espacial definida. La localización geográfica desempeña un papel relevante en la distribución de la actividad económica, las oportunidades laborales y la vulnerabilidad social, lo que justifica la aplicación de técnicas locales de análisis espacial para identificar las áreas concretas donde se concentran estos patrones.
+
+## Análisis local: clusters y puntos calientes
+
+Tras comprobar la existencia de autocorrelación espacial global, resulta pertinente identificar las áreas concretas donde se concentran dichos patrones mediante indicadores locales de asociación espacial. Para ello se emplean los estadísticos LISA y Getis-Ord Gi\*, que permiten detectar agrupaciones territoriales significativas y localizar las regiones que contribuyen con mayor intensidad a la estructura espacial observada.
+
+```{r}
+#| label: fig-lisa-pib
+#| fig-cap: "Clusters LISA del PIB per cápita."
+#| out-width: "40%"
+#| fig-pos: "H"
+
+knitr::include_graphics("outputs/maps/10_lisa_pil_pc.png")
+```
+
+El análisis LISA aplicado al PIB per cápita identifica un cluster High-High claramente localizado en el norte de Italia. Regiones como Lombardía, Emilia-Romaña, Véneto y Trentino-Alto Adigio/Südtirol aparecen rodeadas por territorios con niveles igualmente elevados de renta, configurando un espacio económico altamente integrado. En sentido contrario, varias regiones del sur forman agrupaciones Low-Low caracterizadas por niveles reducidos de PIB per cápita.
+
+Estos resultados indican que las diferencias económicas regionales no responden únicamente a características individuales de cada territorio, sino que presentan una marcada dimensión espacial. Las regiones más prósperas tienden a concentrarse geográficamente, reforzando procesos acumulativos de desarrollo económico, mientras que las regiones menos favorecidas muestran dinámicas territoriales similares.
+
+La distribución observada reproduce con notable claridad la tradicional brecha económica entre el norte y el sur del país, evidenciando que la renta regional constituye uno de los principales ejes de diferenciación territorial en Italia.
+
+```{r}
+#| label: fig-gi-pobreza
+#| fig-cap: "Hot spots y cold spots del riesgo de pobreza según Getis-Ord Gi*."
+#| out-width: "40%"
+#| fig-pos: "H"
+
+knitr::include_graphics("outputs/maps/13_getis_ord_riesgo_pobreza.png")
+```
+
+El análisis Getis-Ord Gi\* aplicado al riesgo de pobreza revela una estructura espacial igualmente definida. Los principales hot spots se localizan en el Mezzogiorno, especialmente en regiones como Calabria, Sicilia y Apulia, donde se concentran valores significativamente elevados de vulnerabilidad social. Por el contrario, los cold spots aparecen en determinadas regiones del norte, caracterizadas por niveles persistentemente bajos de riesgo de pobreza.
+
+La comparación entre ambos resultados permite observar una notable correspondencia territorial. Las áreas identificadas como focos de elevada renta coinciden, en términos generales, con territorios de baja vulnerabilidad social, mientras que las regiones que presentan menores niveles de desarrollo económico concentran también los principales focos de riesgo de pobreza.
+
+El análisis local confirma la existencia de una estructura espacial claramente polarizada en Italia. La concentración de clusters de elevada renta en el norte y de focos de vulnerabilidad social en el sur refuerza la evidencia obtenida mediante los indicadores globales y pone de manifiesto la persistencia de desequilibrios territoriales históricos. Estos resultados sugieren que la dimensión espacial desempeña un papel relevante en la explicación de las diferencias regionales observadas y justifican la incorporación de técnicas econométricas espaciales en la siguiente etapa del análisis.
+
+## Modelización econométrica y espacial
+
+La última etapa del análisis consiste en evaluar qué factores contribuyen a explicar las diferencias regionales observadas en el riesgo de pobreza y determinar si la incorporación explícita de la dependencia espacial mejora la capacidad explicativa de los modelos.
+
+En primer lugar, se estima un modelo de regresión lineal ordinaria (OLS).
+
+```{r}
+#| label: tab-ols
+#| tbl-cap: "Resultados del modelo OLS."
+#| tbl-pos: "H"
+
+knitr::kable(
+data.frame(
+  Variable = c(
+    "Intercepto",
+    "PIB per cápita",
+    "Tasa de desempleo",
+    "Educación terciaria",
+    "Ocupación juvenil",
+    "I+D / PIB"
+  ),
+  Estimación = c("55,076","0,0001","1,296","0,158","-0,726","-0,005"),
+  `Error estándar` = c("17,626","0,0001","0,639","0,249","0,228","2,031"),
+  `p-valor` = c("0,007","0,516","0,061","0,534","0,006","0,998")
+),
+booktabs = TRUE,
+align = c("l","r","r","r")
+)
+```
+
+El modelo OLS identifica la ocupación juvenil como la variable más relevante para explicar las diferencias regionales en el riesgo de pobreza. Su coeficiente negativo y estadísticamente significativo indica que las regiones con mayores niveles de empleo juvenil tienden a registrar menores niveles de vulnerabilidad social, incluso controlando por las restantes variables incluidas en el modelo.
+
+La tasa de desempleo presenta una relación positiva con el riesgo de pobreza y alcanza una significación cercana al umbral convencional del 5 %, lo que resulta coherente con la evidencia descriptiva observada previamente. Por el contrario, el PIB per cápita, la educación terciaria y la intensidad regional de I+D no muestran efectos estadísticamente significativos una vez consideradas conjuntamente las demás variables.
+
+Posteriormente se estiman modelos espaciales SAR y SEM con el objetivo de incorporar explícitamente la dependencia espacial detectada en las etapas anteriores.
+
+```{r}
+#| label: tab-modelos
+#| tbl-cap: "Comparación entre modelos OLS, SAR y SEM."
+#| tbl-pos: "H"
+
+knitr::kable(
+data.frame(
+  Modelo = c("OLS","SAR","SEM"),
+  AIC = c("115,630","117,413","110,206"),
+  BIC = c("122,941","125,769","118,562"),
+  `Moran residuos` = c("-0,197","-0,213","-0,145"),
+  `p-valor Moran` = c("0,869","0,892","0,771")
+),
+booktabs = TRUE,
+align = c("l","r","r","r","r")
+)
+```
+
+La comparación entre especificaciones muestra que el modelo SEM presenta los valores más reducidos de AIC y BIC, lo que indica un mejor ajuste relativo respecto al modelo OLS y al modelo SAR. Este resultado sugiere que parte de la variabilidad espacial observada puede estar asociada a factores territoriales no recogidos explícitamente por las variables incluidas en el análisis.
+
+No obstante, los valores del estadístico de Moran calculados sobre los residuos no resultan significativos en ninguno de los modelos considerados. Esto indica que la dependencia espacial detectada inicialmente queda en gran medida explicada por las variables socioeconómicas incorporadas en la modelización.
+
+Los resultados obtenidos muestran que las desigualdades regionales italianas responden a una combinación de factores económicos, laborales y territoriales. La relevancia de la ocupación juvenil pone de manifiesto la importancia de la integración laboral de la población joven como mecanismo asociado a menores niveles de vulnerabilidad social. Al mismo tiempo, el mejor comportamiento del modelo SEM indica que la dimensión espacial aporta información adicional para comprender la distribución territorial del riesgo de pobreza. Estos hallazgos refuerzan la idea de que las disparidades observadas entre las regiones italianas no pueden interpretarse únicamente desde una perspectiva económica, sino también desde una lógica territorial.
+
+# Discusión
+
+Los resultados obtenidos muestran que las desigualdades regionales italianas presentan una dimensión territorial claramente definida. La exploración espacial, los indicadores de autocorrelación y el análisis local coinciden en señalar la persistencia de una estructura norte-sur en la que las regiones septentrionales concentran mejores condiciones económicas y laborales, mientras que las regiones meridionales registran mayores niveles de vulnerabilidad social.
+
+Entre los factores analizados, la ocupación juvenil emerge como la variable más estrechamente asociada al riesgo de pobreza. Tanto el análisis de correlación como la modelización econométrica sugieren que las regiones con mayores oportunidades laborales para la población joven tienden a presentar menores niveles de exclusión social. Este resultado pone de manifiesto la importancia del mercado de trabajo como mecanismo fundamental de integración económica y social.
+
+La incorporación de técnicas de análisis espacial permite además comprobar que las diferencias regionales no pueden interpretarse únicamente a partir de características económicas individuales. La presencia de agrupaciones territoriales significativas y el mejor comportamiento relativo del modelo SEM sugieren que existen dinámicas espaciales que contribuyen a explicar la distribución geográfica de la pobreza y el desarrollo económico en Italia.
+
+Este trabajo presenta algunas limitaciones. La principal es la utilización de datos agregados a escala regional, lo que puede ocultar desigualdades internas dentro de cada territorio. Además, el reducido número de observaciones aconseja interpretar los resultados con cautela. Aun así, el análisis demuestra la utilidad de combinar indicadores socioeconómicos oficiales con herramientas de análisis espacial para comprender fenómenos territoriales complejos y aportar evidencia empírica sobre las desigualdades regionales italianas.
+
+# Conclusiones
+
+Este trabajo ha analizado la distribución espacial del riesgo de pobreza o exclusión social en Italia utilizando indicadores socioeconómicos regionales y técnicas de análisis espacial. Los resultados muestran que las desigualdades territoriales italianas presentan una estructura geográfica claramente definida, caracterizada por la concentración de mayores niveles de vulnerabilidad social en el sur y mejores condiciones económicas y laborales en las regiones del norte.
+
+Los indicadores de autocorrelación espacial confirman que estos patrones no responden a una distribución aleatoria. Tanto los análisis globales como los locales identifican agrupaciones territoriales significativas que reflejan la persistencia de la brecha regional italiana. La existencia de clusters de elevada renta en el norte y de focos de riesgo de pobreza en el Mezzogiorno pone de manifiesto la importancia de la dimensión espacial para comprender las desigualdades socioeconómicas del país. La modelización econométrica permite identificar la ocupación juvenil como el factor más estrechamente asociado al riesgo de pobreza regional. Este resultado sugiere que la capacidad de los territorios para generar oportunidades laborales para la población joven constituye un elemento clave para reducir la vulnerabilidad social. Asimismo, el mejor ajuste del modelo SEM indica que determinados procesos territoriales continúan influyendo en la distribución espacial del fenómeno analizado.
+
+La evidencia obtenida muestra que la pobreza regional en Italia no puede interpretarse únicamente como una cuestión económica, sino también como un fenómeno territorial asociado a dinámicas históricas y espaciales persistentes. La combinación de datos socioeconómicos oficiales y técnicas de análisis espacial ha permitido ofrecer una visión integrada del problema y aportar evidencia empírica sobre los factores que contribuyen a la configuración de las desigualdades regionales italianas.
+
+Como posible línea futura de investigación, resultaría de interés ampliar el análisis a escalas territoriales más detalladas e incorporar una dimensión temporal que permita estudiar la evolución de estos patrones espaciales a lo largo del tiempo.
+
+# Referencias
+
+Anselin, L. (1995). Local indicators of spatial association—LISA. Geographical Analysis, 27(2), 93–115. <https://doi.org/10.1111/j.1538-4632.1995.tb00338.x>
+
+Eurostat. (2026). Employment rates of young people by sex, age and NUTS 2 regions.\
+<https://ec.europa.eu/eurostat/>
+
+Eurostat. (2026). People at risk of poverty or social exclusion by NUTS 2 regions.\
+<https://ec.europa.eu/eurostat/>
+
+Eurostat. (2026). GERD by sector of performance and NUTS 2 region.\
+<https://ec.europa.eu/eurostat/>
+
+Eurostat. (2026). Gross domestic product (GDP) at current market prices by NUTS 2 region.\
+<https://ec.europa.eu/eurostat/>
+
+Eurostat. (2026). Population in private households by educational attainment level and NUTS 2 region. <https://ec.europa.eu/eurostat/>
+
+Eurostat. (2026). Unemployment rates by sex, age and NUTS 2 regions.\
+<https://ec.europa.eu/eurostat/>
+
+Geary, R. C. (1954). The contiguity ratio and statistical mapping. The Incorporated Statistician, 5(3), 115–146. <https://doi.org/10.2307/2986645>
+
+Getis, A., & Ord, J. K. (1992). The analysis of spatial association by use of distance statistics. Geographical Analysis, 24(3), 189–206. <https://doi.org/10.1111/j.1538-4632.1992.tb00261.x>
+
+ISTAT. (2026). Confini delle unità amministrative a fini statistici.\
+<https://www.istat.it/>
+
+Moran, P. A. P. (1950). Notes on continuous stochastic phenomena. Biometrika, 37(1–2), 17–23. <https://doi.org/10.2307/2332142>
+
+Tobler, W. R. (1970). A computer movie simulating urban growth in the Detroit region. Economic Geography, 46(sup1), 234–240. <https://doi.org/10.2307/143141>
+
+# Anexos y material suplementario
+
+El material complementario del proyecto se encuentra disponible en el siguiente repositorio público de GitHub:
+
+<https://github.com/GiulioAielloStat/ProyectoFinal---DatosEspaciales.git>
+
+El repositorio reúne todos los archivos necesarios para reproducir íntegramente el análisis desarrollado en este trabajo.
+
+En particular, incluye tres archivos comprimidos principales.
+
+El archivo **scripts.zip** contiene los programas en R utilizados para la construcción de la base de datos, el análisis exploratorio, el estudio de la autocorrelación espacial y la estimación de los modelos econométricos espaciales.\
+El archivo **data.zip** recoge los datos geográficos y socioeconómicos empleados en el proyecto, incluyendo la cartografía regional de Italia y los conjuntos de datos procesados para el análisis.\
+El archivo **outputs.zip** contiene los resultados generados durante el desarrollo del trabajo, tales como tablas estadísticas, mapas temáticos, indicadores de autocorrelación espacial, resultados de los modelos econométricos y productos cartográficos interactivos.
+
+Asimismo, el repositorio incorpora el archivo fuente del informe en formato Quarto (.qmd), así como la versión final del documento en PDF.
+
+De esta manera, cualquier lector puede acceder a los datos utilizados, examinar el código empleado y reproducir los resultados presentados, garantizando la transparencia y la reproducibilidad del estudio.
